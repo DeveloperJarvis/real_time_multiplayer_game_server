@@ -3,7 +3,7 @@
 #
 # Copyright (C) 2023 Developer Jarvis (Pen Name)
 #
-# This file is part of the [Project Name] Library. This library is free
+# This file is part of the Real-Time Multiplayer Game Server Library. This library is free
 # software; you can redistribute it and/or modify it under the
 # terms of the GNU General Public License as published by the
 # Free Software Foundation; either version 3, or (at your option)
@@ -19,7 +19,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# [Project Name] - [brief description of what it does]
+# Real-Time Multiplayer Game Server - Socket-based server for turn-based games
+#                   Skills: networking, synchronization, game logic
 #
 # Author: Developer Jarvis (Pen Name)
 # Contact: https://github.com/DeveloperJarvis
@@ -27,7 +28,7 @@
 # --------------------------------------------------
 
 # --------------------------------------------------
-# <MODULE_NAME> MODULE
+# main MODULE
 # --------------------------------------------------
 
 # --------------------------------------------------
