@@ -34,4 +34,37 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
 
+from server.socker_server import SocketServer
+
+
+def test_two_clients_matchmaking():
+    server = SocketServer("127.0.0.1", 9104, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    clients = []
+    for _ in range(2):
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9104))
+
+        join = {
+            "message_type": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(join).encode())
+        clients.append(sock)
+    
+    for sock in clients:
+        sock.close()
+    
+    server.stop()

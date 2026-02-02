@@ -34,4 +34,11 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from matchmaking.queue import MatchmakingQueue
 
+
+def test_enqueue_dequeue():
+    q = MatchmakingQueue()
+    q.enqueue("a")
+    assert q.dequeue() == "a"
+    assert q.dequeue() is None

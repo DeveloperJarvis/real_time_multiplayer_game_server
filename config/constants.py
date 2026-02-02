@@ -30,8 +30,58 @@
 # --------------------------------------------------
 # constants MODULE
 # --------------------------------------------------
-
+"""
+- Shared constants
+- Protocol values
+- Defaults used across modules
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import os
 
+
+# Network
+DEFAULT_HOST = "0.0.0.0"
+DEFAULT_PORT = 9000
+DEFAULT_MAX_CONNECTIONS = 1000
+
+
+# Heartbeat
+HEARTBEAT_INTERVAL_SECONDS = 5
+HEARTBEAT_TIMEOUT_SECONDS = 15
+
+
+# Rooms
+MAX_PLAYERS_PER_ROOM = 2
+ROOM_RECONNECT_TIMEOUT_SECONDS = 30
+
+
+# Turn handling
+TURN_TIMEOUT_SECONDS = 20
+
+
+# Message types
+MSG_JOIN_ROOM = "JOIN_ROOM"
+MSG_START_GAME = "START_GAME"
+MSG_PLAYER_MOVE = "PLAYER_MOVE"
+MSG_GAME_START_UPDATE = "GAME_START_UPDATE"
+MSG_ERROR = "ERROR"
+MSG_HEARTBEAT = "HEARTBEAT"
+
+
+# Room states
+ROOM_WAITING = "WAITING"
+ROOM_ACTIVE = "ACTIVE"
+ROOM_FINISHED = "FINISHED"
+
+
+# Session states
+SESSION_CONNECTED = "CONNECTED"
+SESSION_DISCONNECTED = "DISCONNECTED"
+
+
+# logging
+PARENT_DIR = os.path.join(os.path.abspath(__file__), "..", "..")
+LOG_DIR = os.path.join(PARENT_DIR, "logs")
+LOG_FILE = os.path.join(LOG_DIR, "game_server.log")

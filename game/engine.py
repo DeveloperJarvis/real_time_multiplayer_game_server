@@ -30,8 +30,38 @@
 # --------------------------------------------------
 # engine MODULE
 # --------------------------------------------------
-
+"""
+Deterministic state transition engine.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from game.state import GameState
+from game.actions import GameAction
+from game.rules import GameRules
 
+
+# --------------------------------------------------
+# game engine
+# --------------------------------------------------
+class GameEngine:
+    """
+    Applies validated actions to game state.
+    """
+
+    def apply(self, state: GameState,
+              action: GameAction) -> GameState:
+        if not GameRules.validate(state, action):
+            raise ValueError("Invalid game action")
+        
+        # Copy-on-write for safety
+        new_state = state.copy()
+
+        # Placeholder mutation logic
+        new_state.metadata["last_action"] = {
+            "player_id": action.player_id,
+            "type": action.action_type,
+            "payload": action.payload,
+        }
+
+        return new_state

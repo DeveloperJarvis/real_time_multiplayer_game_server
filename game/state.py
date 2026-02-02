@@ -30,8 +30,31 @@
 # --------------------------------------------------
 # state MODULE
 # --------------------------------------------------
-
+"""
+Authoritative, mutable game state (owned by server only).
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from dataclasses import dataclass, field
+from typing import Dict, Any
 
+
+# --------------------------------------------------
+# game state
+# --------------------------------------------------
+@dataclass
+class GameState:
+    """
+    Server-authoritative game state.
+    """
+    board: Dict[str, Any] = field(default_factory=dict)
+    players: list[str] = field(default_factory=list)
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def copy(self) -> "GameState":
+        return GameState(
+            board=self.board.copy(),
+            players=list(self.players),
+            metadata=self.metadata.copy(),
+        )

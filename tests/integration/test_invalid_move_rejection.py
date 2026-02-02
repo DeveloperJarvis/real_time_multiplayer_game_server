@@ -34,4 +34,34 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+
+from server.socker_server import SocketServer
+
+
+def test_invalid_move_does_not_crash():
+    server = SocketServer("127.0.0.1", 9107, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    sock = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9107))
+
+    invalid_move = {
+        "message_type": "GAME_MOVE",
+        "payload": {"illegal": True},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+    sock.sendall(json.dumps(invalid_move).encode())
+    sock.close()
+    
+    server.stop()
+
 

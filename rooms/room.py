@@ -34,4 +34,42 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from sync.event_queue import EventQueue
+from sync.state_lock import StateLock
+from rooms.turn_controller import TurnController
+from utils.logger import get_logger
 
+
+logger = get_logger(__name__)
+
+
+class GameRoom:
+    def __init__(self, room_id: str):
+        self.room_id = room_id
+        self.players = []
+        self.state = {}
+        self.turn_controller = TurnController()
+        self.lock = StateLock()
+        self.queue = EventQueue()
+    
+    def add_player(self, session):
+        with self.lock:
+            self.players.append(session)
+            session.current_room_id = self.room_id
+    
+    def enqueue_action(self, session, message):
+        self.queue.submit(self._process_action, session,
+                          message)
+    
+    def _process_action(self, session, message):
+        with self.lock:
+            player_index = self.players.index(session)
+
+            if not self.turn_controller.is_players_turn(
+                player_index
+            ):
+                logger.warning("Out-of-turn move rejected")
+                return
+            
+            # Game engine hook goes here
+            self.turn_controller.advance(len(self.players))

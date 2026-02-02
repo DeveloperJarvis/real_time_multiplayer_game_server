@@ -34,4 +34,14 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from routing.handlers.game import GameHandler
+from routing.handlers.lobby import LobbyHandler
+from routing.handlers.system import SystemHandler
+
+
+__all__ = [
+    "GameHandler",
+    "LobbyHandler",
+    "SystemHandler",
+]
 

@@ -34,4 +34,15 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import time
+from sync.event_queue import EventQueue
 
+
+def test_event_queue_executes():
+    q = EventQueue()
+    result = []
+
+    q.submit(lambda: result.append(1))
+    time.sleep(0.1)
+
+    assert result == [1]

@@ -34,4 +34,9 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from server.heartbeat import HeartbeatMonitor
 
+
+def test_heartbeat_monitor_init():
+    hb = HeartbeatMonitor(1)
+    assert hb.interval == 1

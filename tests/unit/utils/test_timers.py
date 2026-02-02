@@ -34,4 +34,11 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import time
+from utils.timers import Timer
 
+
+def test_timer_expiry():
+    t = Timer(50)
+    time.sleep(0.1)
+    assert t.expired()

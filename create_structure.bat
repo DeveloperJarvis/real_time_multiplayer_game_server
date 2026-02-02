@@ -1,13 +1,14 @@
 @echo off
 
 REM Root directory
-@REM set ROOT=log_pattern_detection_tool
+@REM set ROOT=real_time_multiplayer_game_server
 set ROOT=.
 
 REM Create directories if they do not exist
 call :create_folder "%ROOT%"
 call :create_folder "%ROOT%\config"
 call :create_folder "%ROOT%\docs"
+call :create_folder "%ROOT%\examples"
 call :create_folder "%ROOT%\game"
 call :create_folder "%ROOT%\logs"
 call :create_folder "%ROOT%\matchmaking"
@@ -41,6 +42,10 @@ call :create_py_file "%ROOT%\setup.py"
 call :create_py_file "%ROOT%\config\__init__.py"
 call :create_py_file "%ROOT%\config\constants.py"
 call :create_py_file "%ROOT%\config\settings.py"
+
+call :create_py_file "%ROOT%\examples\simple_client.py"
+call :create_py_file "%ROOT%\examples\stress_client.py"
+call :create_py_file "%ROOT%\examples\two_player_demo.py"
 
 call :create_py_file "%ROOT%\game\__init__.py"
 call :create_py_file "%ROOT%\game\actions.py"
@@ -147,6 +152,8 @@ call :create_py_file "%ROOT%\tests\unit\utils\test_timers.py"
 REM Non-Python files (empty)
 call :create_file "%ROOT%\docs\game_flow.md"
 call :create_file "%ROOT%\docs\protocol.md"
+
+call :create_file "%ROOT%\examples\README.md"
 
 call :create_file "%ROOT%\logs\game_server.log"
 

@@ -34,4 +34,24 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from server.session import Session
 
+
+# --------------------------------------------------
+# dummy socket
+# --------------------------------------------------
+class DummySocket:
+    def recv(self, *_): return b""
+    def close(self): pass
+
+
+# --------------------------------------------------
+# dummy manager
+# --------------------------------------------------
+class DummyManager:
+    def remove(self, *_): pass
+
+
+def test_session_creation():
+    s = Session(DummySocket(), DummyManager())
+    assert s.session_id

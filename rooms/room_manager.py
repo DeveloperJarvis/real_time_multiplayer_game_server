@@ -34,4 +34,34 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from rooms.room import GameRoom
+from utils.ids import generate_id
 
+
+# --------------------------------------------------
+# game room manager
+# --------------------------------------------------
+class GameRoomManager:
+    def __init__(self):
+        self.rooms: dict[str, GameRoom] = {}
+        self.waiting_room: GameRoom | None = None
+    
+    def create_room(self) -> GameRoom:
+        room_id = generate_id("room")
+        room = GameRoom(room_id)
+        self.rooms[room_id] = room
+        return room
+    
+    def join_or_create(self, session):
+        if not self.waiting_room:
+            room_id = generate_id("room")
+            self.waiting_room = GameRoom(room_id)
+            self.rooms[room_id] = self.waiting_room
+        
+        self.waiting_room.add_player(session)
+
+        if len(self.waiting_room.players) >= 2:
+            self.waiting_room = None
+    
+    def get_room(self, room_id: str) -> GameRoom | None:
+        return self.rooms.get(room_id)

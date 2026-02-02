@@ -34,4 +34,41 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
 
+from server.socker_server import SocketServer
+
+
+def test_mass_matchmaking():
+    server = SocketServer("127.0.0.1", 9204, 200, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+
+    def join_lobby():
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9204))
+
+        join = {
+            "message_type": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(join).encode())
+        time.sleep(0.1)
+        sock.close()
+    
+    threads = [threading.Thread(target=join_lobby)
+               for _ in range(50)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    server.stop()

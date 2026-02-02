@@ -34,4 +34,13 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from rooms.room import GameRoom
+from rooms.room_manager import GameRoomManager
+from rooms.turn_controller import TurnController
 
+
+__all__ = [
+    "GameRoom",
+    "GameRoomManager",
+    "TurnController",
+]

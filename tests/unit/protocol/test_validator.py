@@ -34,4 +34,10 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from protocol.messages import Message
+from protocol.validator import validate_message
 
+
+def test_valid_message():
+    msg = Message("X", {}, "r", 1)
+    validate_message(msg)

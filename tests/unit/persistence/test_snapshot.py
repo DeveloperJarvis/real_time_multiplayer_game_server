@@ -34,4 +34,9 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from persistence.snapshot import Snapshot
 
+
+def test_snapshot_fields():
+    snap = Snapshot("room1", {}, 0, 123)
+    assert snap.room_id == "room1"

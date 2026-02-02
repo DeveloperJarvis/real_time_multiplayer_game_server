@@ -30,8 +30,51 @@
 # --------------------------------------------------
 # settings MODULE
 # --------------------------------------------------
-
+"""
+- Centralized runtime configuration
+- Environment overrides
+- Immutable settings object
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import os
+from dataclasses import dataclass
 
+from config.constants import (
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    DEFAULT_MAX_CONNECTIONS,
+    HEARTBEAT_INTERVAL_SECONDS,
+)
+
+
+# --------------------------------------------------
+# settings
+# --------------------------------------------------
+@dataclass(frozen=True)
+class Settings:
+    HOST: str
+    PORT: str
+    MAX_CONNECTIONS: int
+    HEARTBEAT_INTERVAL: int
+    DEBUG: bool
+
+    @staticmethod
+    def load() -> "Settings":
+        return Settings(
+            HOST=os.getenv("GAME_SERVER_HOST",
+                           DEFAULT_HOST),
+            PORT=int(os.getenv("GAME_SERVER_PORT",
+                               DEFAULT_PORT)),
+            MAX_CONNECTIONS=int(
+                os.getenv("GAME_SERVER_MAX_CONNECTIONS",
+                          DEFAULT_MAX_CONNECTIONS)
+            ),
+            HEARTBEAT_INTERVAL=(
+                os.getenv("GAME_SERVER_HEARTBEAT_INTERVAL",
+                          HEARTBEAT_INTERVAL_SECONDS)
+            ),
+            DEBUG=os.getenv("GAME_SERVER_DEBUG",
+                            "false").lower() == "true",
+        )

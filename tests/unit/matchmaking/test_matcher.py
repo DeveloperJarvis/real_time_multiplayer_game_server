@@ -34,4 +34,23 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from matchmaking.matcher import Matcher
+from rooms.room_manager import GameRoomManager
 
+
+# --------------------------------------------------
+# dummy session
+# --------------------------------------------------
+class DummySession:
+    pass
+
+
+def test_matcher_creates_room():
+    manager = GameRoomManager()
+    matcher = Matcher(manager)
+
+    s1, s2 = DummySession(), DummySession()
+    matcher.add_player(s1)
+    matcher.add_player(s2)
+
+    assert len(manager.rooms) == 1

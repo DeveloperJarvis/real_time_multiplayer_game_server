@@ -34,4 +34,18 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from game.rules import GameRules
+from game.state import GameState
+from game.actions import GameAction
 
+
+def test_valid_action():
+    state = GameState(players=["p1"])
+    action = GameAction("p1", "MOVE", {})
+    assert GameRules.validate(state, action)
+
+
+def test_invalid_action():
+    state = GameState(players=["p1"])
+    action = GameAction("p2", "MOVE", {})
+    assert not GameRules.validate(state, action)

@@ -30,7 +30,15 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
+"""
+Shared helpers (used inline per test)
 
+All test follow this pattern:
+- start server in background thread
+- connect sockets
+- exchange JSON messages
+- assert no crashes / expected outcomes
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------

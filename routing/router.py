@@ -34,4 +34,30 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from routing.handlers.game import GameHandler
+from routing.handlers.lobby import LobbyHandler
+from routing.handlers.system import SystemHandler
+from utils.logger import get_logger
 
+
+logger = get_logger(__name__)
+
+
+# --------------------------------------------------
+# message router
+# --------------------------------------------------
+class MessageRouter:
+    def __init__(self, room_manager):
+        self.game_handler = GameHandler(room_manager)
+        self.lobby_handler = LobbyHandler(room_manager)
+        self.system_handler = SystemHandler()
+    
+    def route(self, session, message):
+        msg_type = message.message_type
+
+        if msg_type.startswith("GAME_"):
+            self.game_handler.handle(session, message)
+        elif msg_type.startswith("LOBBY_"):
+            self.lobby_handler.handle(session, message)
+        else:
+            self.system_handler.handle(session, message)

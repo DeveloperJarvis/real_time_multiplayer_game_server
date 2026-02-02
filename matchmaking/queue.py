@@ -30,8 +30,34 @@
 # --------------------------------------------------
 # queue MODULE
 # --------------------------------------------------
-
+"""
+Thread-safe waiting queue
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import threading
+from collections import deque
 
+
+# --------------------------------------------------
+# matchmaking queue
+# --------------------------------------------------
+class MatchmakingQueue:
+    def __init__(self):
+        self._queue = deque()
+        self._lock = threading.Lock()
+    
+    def enqueue(self, session):
+        with self._lock:
+            self._queue.append(session)
+    
+    def dequeue(self):
+        with self._lock:
+            if not self._queue:
+                return None
+            return self._queue.popleft()
+    
+    def size(self) -> bool:
+        with self._lock:
+            return len(self._queue)

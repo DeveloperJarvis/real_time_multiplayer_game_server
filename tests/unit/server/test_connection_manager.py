@@ -34,4 +34,9 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from server.connection_manager import ConnectionManager
 
+
+def test_connection_manager_init():
+    cm = ConnectionManager(5)
+    assert cm.sessions == {}

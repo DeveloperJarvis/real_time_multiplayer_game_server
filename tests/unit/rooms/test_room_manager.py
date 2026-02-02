@@ -34,4 +34,21 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from rooms.room_manager import GameRoomManager
 
+
+# --------------------------------------------------
+# dummy session
+# --------------------------------------------------
+class DummySession:
+    pass
+
+
+def test_room_creation():
+    manager = GameRoomManager()
+    s1, s2 = DummySession(), DummySession()
+
+    manager.join_or_create(s1)
+    manager.join_or_create(s2)
+
+    assert len(manager.rooms) == 1

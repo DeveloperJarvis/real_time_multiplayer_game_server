@@ -30,8 +30,27 @@
 # --------------------------------------------------
 # repository MODULE
 # --------------------------------------------------
-
+"""
+In-memory repository (easy to swap later.)
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from persistence.snapshot import Snapshot
 
+
+# --------------------------------------------------
+# repository
+# --------------------------------------------------
+class Repository:
+    def __init__(self):
+        self._snapshots: dict[str, Snapshot] = {}
+    
+    def save(self, snapshot: Snapshot):
+        self._snapshots[snapshot.room_id] = snapshot
+    
+    def load(self, room_id: str) -> Snapshot | None:
+        return self._snapshots.get(room_id)
+
+    def delete(self, room_id: str):
+        self._snapshots.pop(room_id, None)

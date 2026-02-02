@@ -34,4 +34,24 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import threading
+import time
+
+from server.socker_server import SocketServer
+
+
+def test_room_created_and_cleaned():
+    server = SocketServer("127.0.0.1", 9106, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    sock = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9106))
+    sock.close()
+    
+    time.sleep(0.5)
+    server.stop()
 

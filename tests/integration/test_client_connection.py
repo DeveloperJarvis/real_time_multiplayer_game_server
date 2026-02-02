@@ -34,4 +34,24 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import threading
+import time
 
+from server.socker_server import SocketServer
+
+
+def test_client_can_connect():
+    server = SocketServer("127.0.0.1", 9101, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    sock = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9101))
+
+    assert sock.fileno() != -1
+
+    sock.close()
+    server.stop()

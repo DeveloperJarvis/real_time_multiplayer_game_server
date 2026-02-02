@@ -34,4 +34,34 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+
+from server.socker_server import SocketServer
+
+
+def test_state_sync_no_exceptions():
+    server = SocketServer("127.0.0.1", 9108, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    sock = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9108))
+
+    move = {
+        "message_type": "GAME_MOVE",
+        "payload": {},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+    
+    sock.sendall(json.dumps(move).encode())
+    sock.close()
+    
+    server.stop()
 

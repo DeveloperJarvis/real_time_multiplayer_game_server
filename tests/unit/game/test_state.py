@@ -34,4 +34,13 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from game.state import GameState
 
+
+def test_game_state_copy():
+    state = GameState(board={"a": 1}, players=["p1"])
+    copy = state.copy()
+
+    assert copy is not state
+    assert copy.board == state.board
+    assert copy.players == state.players

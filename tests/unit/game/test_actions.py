@@ -34,4 +34,11 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from game.actions import GameAction
 
+
+def test_game_action_fields():
+    action = GameAction("p1", "MOVE", {"x": 1})
+    assert action.player_id == "p1"
+    assert action.action_type == "MOVE"
+    assert action.payload == {"x": 1}

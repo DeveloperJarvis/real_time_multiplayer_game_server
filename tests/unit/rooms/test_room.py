@@ -34,4 +34,19 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from rooms.room import GameRoom
 
+
+# --------------------------------------------------
+# dummy session
+# --------------------------------------------------
+class DummySession:
+    pass
+
+
+def test_room_add_player():
+    room = GameRoom("room1")
+    s = DummySession()
+    room.add_player(s)
+
+    assert s in room.players

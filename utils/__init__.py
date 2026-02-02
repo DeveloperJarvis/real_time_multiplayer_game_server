@@ -30,8 +30,22 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
-
+"""
+Purpose:
+- Mark package
+- Provide commonly used utilities via re-exports
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from utils.ids import generate_id
+from utils.logger import get_logger
+from utils.timers import Timer, now_ms
 
+
+__all__ = [
+    "generate_id",
+    "get_logger",
+    "Timer",
+    "now_ms",
+]

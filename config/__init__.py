@@ -30,8 +30,15 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
-
+"""
+- Mark config as a package
+- Optional re-exports
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from config.settings import Settings
+from config.constants import *
 
+
+__all__ = ["Settings"]

@@ -34,4 +34,33 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
 
+from server.socker_server import SocketServer
+
+
+def test_lobby_join_flow():
+    server = SocketServer("127.0.0.1", 9103, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    sock = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9103))
+
+    join = {
+        "message_type": "LOBBY_JOIN",
+        "payload": {},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+
+    sock.sendall(json.dumps(join).encode())
+
+    sock.close()
+    server.stop()

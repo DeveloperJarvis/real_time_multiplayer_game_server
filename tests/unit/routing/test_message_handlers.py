@@ -34,4 +34,9 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from routing.handlers.system import SystemHandler
 
+
+def test_system_handler_noop():
+    handler = SystemHandler()
+    handler.handle(None, None)

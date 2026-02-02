@@ -34,4 +34,20 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from protocol.messages import Message
 
+
+REQUIRED_FIELDS = {
+    "message_type",
+    "payload",
+    "request_id",
+    "timestamp_ms",
+}
+
+
+def validate_message(message: Message):
+    missing = REQUIRED_FIELDS - message.__dict__.keys()
+    if missing:
+        raise ValueError(
+            f"Missing message fields: {missing}"
+        )

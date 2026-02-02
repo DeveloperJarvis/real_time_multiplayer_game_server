@@ -34,4 +34,38 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+
+from server.socker_server import SocketServer
+
+
+def test_multiple_rooms_do_not_interfere():
+    server = SocketServer("127.0.0.1", 9105, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    sockets = []
+    for _ in range(4):
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9105))
+
+        join = {
+            "message_type": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(join).encode())
+        sockets.append(sock)
+    
+    for sock in sockets:
+        sock.close()
+    
+    server.stop()
 

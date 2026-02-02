@@ -34,4 +34,39 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+
+from server.socker_server import SocketServer
+
+
+def test_turn_throughout():
+    server = SocketServer("127.0.0.1", 9206, 50, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+
+    sock1 = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock2 = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock1.connect(("127.0.0.1", 9206))
+    sock2.connect(("127.0.0.1", 9206))
+
+    for _ in range(10):
+        move = {
+            "message_type": "GAME_MOVE",
+            "payload": {"spam": True},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock1.sendall(json.dumps(move).encode())
+        time.sleep(0.1)
+    
+    sock1.close()
+    sock2.close()
+    server.stop()
 

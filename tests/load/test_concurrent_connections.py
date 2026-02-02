@@ -34,4 +34,38 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import threading
+import time
 
+from server.socker_server import SocketServer
+
+
+def test_concurrent_connections():
+    server = SocketServer("127.0.0.1", 9200, 200, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+
+    errors = []
+
+    def connect_client():
+        try:
+            sock = socket.socket(socket.AF_INET,
+                                 socket.SOCK_STREAM)
+            sock.connect(("127.0.0.1", 9200))
+            time.sleep(0.1)
+            sock.close()
+        except Exception as e:
+            errors.append(e)
+    
+    threads = [threading.Thread(target=connect_client)
+               for _ in range(100)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    
+    server.stop()
+
+    assert not errors

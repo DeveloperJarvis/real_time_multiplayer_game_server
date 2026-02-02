@@ -34,4 +34,7 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from routing.router import MessageRouter
 
+
+__all__ = ["MessageRouter"]

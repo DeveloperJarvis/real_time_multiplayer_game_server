@@ -30,8 +30,31 @@
 # --------------------------------------------------
 # broadcaster MODULE
 # --------------------------------------------------
-
+"""
+Responsibility:
+- Fan-out authoritative state
+- One-to-many delivery
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from utils.logger import get_logger
 
+
+logger = get_logger(__name__)
+
+
+# --------------------------------------------------
+# state broadcaster
+# --------------------------------------------------
+class StateBroadcaster:
+    def broadcast(self, sessions, payload: bytes):
+        for session in sessions:
+            try:
+                session.send(payload)
+            except Exception as e:
+                logger.warning(
+                    "Failed to broadcast to session %s: %s",
+                    session.session_id,
+                    e
+                )

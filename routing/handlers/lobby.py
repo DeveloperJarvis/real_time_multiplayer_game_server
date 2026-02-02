@@ -35,3 +35,14 @@
 # imports
 # --------------------------------------------------
 
+
+# --------------------------------------------------
+# lobby handler
+# --------------------------------------------------
+class LobbyHandler:
+    def __init__(self, room_manager):
+        self.room_manager = room_manager
+    
+    def handle(self, session, message):
+        if message.message_type == "LOBBY_JOIN":
+            self.room_manager.join_or_create(session)

@@ -34,4 +34,35 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
 
+from server.socker_server import SocketServer
+
+
+def test_long_running_sessions():
+    server = SocketServer("127.0.0.1", 9203, 20, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+
+    sock = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9203))
+
+    start = time.time()
+    while time.time() - start < 5:
+        heartbeat = {
+            "message_type": "HEARTBEAT",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(heartbeat).encode())
+        time.sleep(0.5)
+    
+    sock.close()
+    server.stop()

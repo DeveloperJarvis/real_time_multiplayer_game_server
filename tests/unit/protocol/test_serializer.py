@@ -34,4 +34,13 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from protocol.messages import Message
+from protocol.serializer import serialize, deserialize
 
+
+def test_serialize_roundtrip():
+    msg = Message("X", {"a": 1}, "r1", 10)
+    raw = serialize(msg)
+    decoded = deserialize(raw)
+
+    assert decoded == msg

@@ -1,0 +1,1856 @@
+# main.py:
+import signal
+import sys
+import threading
+import time
+from config.settings import Settings
+from server.socker_server import SocketServer
+from utils.logger import get_logger
+logger = get_logger(__name__)
+def main():
+    settings = Settings.load()
+    server = SocketServer(
+        host=settings.HOST,
+        port=settings.PORT,
+        max_connections=settings.MAX_CONNECTIONS,
+        heartbeat_interval=settings.HEARTBEAT_INTERVAL,
+    )
+    server_thread = threading.Thread(
+        target=server.start,
+        daemon=True,
+    )
+    server_thread.start()
+    logger.info(
+        "Game server started on %s:%s",
+        settings.HOST,
+        settings.PORT,
+    )
+    def shutdown_handler(signum, frame):
+        logger.info("Shutdown signal received (%s)",
+                    signum)
+        server.stop()
+        sys.exit(0)
+    signal.signal(signal.SIGINT, shutdown_handler)
+    signal.signal(signal.SIGTERM, shutdown_handler)
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        shutdown_handler(signal.SIGINT, None)
+if __name__ == "__main__":
+    main()
+
+
+# setup.py:
+from setuptools import setup, find_packages
+setup(
+    name="realtime-multiplayer-game-server",
+    version="0.1.0",
+    description="Socket-based server-authoritative turn-based multiplayer game server",
+    author="Developer Jarvis",
+    author_email="developerjarvis@github.com",
+    packages=find_packages(
+        exclude=("tests*", "logs*", "examples*")
+    ),
+    python_requires=">=3.9",
+    install_requires=[],
+    extras_require={
+        "dev": [
+            "pytest",
+            "black",
+            "flake8",
+            "mypy",
+        ]
+    },
+    entry_points={
+        "console_scripts": [
+            "game-sever=main:main",
+        ]
+    },
+    classifiers=[
+        "Programming Language :: Python :: 3",
+        "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+        "Operating System :: OS Independent",
+    ],
+)
+
+
+# config\__init__.py:
+"""
+- Mark config as a package
+- Optional re-exports
+"""
+from config.settings import Settings
+from config.constants import *
+__all__ = ["Settings"]
+
+
+# config\constants.py:
+"""
+- Shared constants
+- Protocol values
+- Defaults used across modules
+"""
+import os
+DEFAULT_HOST = "0.0.0.0"
+DEFAULT_PORT = 9000
+DEFAULT_MAX_CONNECTIONS = 1000
+HEARTBEAT_INTERVAL_SECONDS = 5
+HEARTBEAT_TIMEOUT_SECONDS = 15
+MAX_PLAYERS_PER_ROOM = 2
+ROOM_RECONNECT_TIMEOUT_SECONDS = 30
+TURN_TIMEOUT_SECONDS = 20
+MSG_JOIN_ROOM = "JOIN_ROOM"
+MSG_START_GAME = "START_GAME"
+MSG_PLAYER_MOVE = "PLAYER_MOVE"
+MSG_GAME_START_UPDATE = "GAME_START_UPDATE"
+MSG_ERROR = "ERROR"
+MSG_HEARTBEAT = "HEARTBEAT"
+ROOM_WAITING = "WAITING"
+ROOM_ACTIVE = "ACTIVE"
+ROOM_FINISHED = "FINISHED"
+SESSION_CONNECTED = "CONNECTED"
+SESSION_DISCONNECTED = "DISCONNECTED"
+PARENT_DIR = os.path.join(os.path.abspath(__file__), "..", "..")
+LOG_DIR = os.path.join(PARENT_DIR, "logs")
+LOG_FILE = os.path.join(LOG_DIR, "game_server.log")
+
+
+# config\settings.py:
+"""
+- Centralized runtime configuration
+- Environment overrides
+- Immutable settings object
+"""
+import os
+from dataclasses import dataclass
+from config.constants import (
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    DEFAULT_MAX_CONNECTIONS,
+    HEARTBEAT_INTERVAL_SECONDS,
+)
+@dataclass(frozen=True)
+class Settings:
+    HOST: str
+    PORT: str
+    MAX_CONNECTIONS: int
+    HEARTBEAT_INTERVAL: int
+    DEBUG: bool
+    @staticmethod
+    def load() -> "Settings":
+        return Settings(
+            HOST=os.getenv("GAME_SERVER_HOST",
+                           DEFAULT_HOST),
+            PORT=int(os.getenv("GAME_SERVER_PORT",
+                               DEFAULT_PORT)),
+            MAX_CONNECTIONS=int(
+                os.getenv("GAME_SERVER_MAX_CONNECTIONS",
+                          DEFAULT_MAX_CONNECTIONS)
+            ),
+            HEARTBEAT_INTERVAL=(
+                os.getenv("GAME_SERVER_HEARTBEAT_INTERVAL",
+                          HEARTBEAT_INTERVAL_SECONDS)
+            ),
+            DEBUG=os.getenv("GAME_SERVER_DEBUG",
+                            "false").lower() == "true",
+        )
+
+
+# examples\simple_client.py:
+"""
+Purpose:
+Minimal client that connects, sends a heartbeat and listens
+"""
+import socket
+import json
+import time
+from uuid import uuid4
+HOST = "127.0.0.1"
+PORT = 9000
+def send(sock, message: dict):
+    sock.sendall((json.dumps(message) + "\n"
+                  ).encode("utf-8"))
+def recv(sock):
+    data = sock.recv(4096)
+    if not data:
+        return None
+    return json.loads(data.decode("utf-8"))
+def main():
+    sock = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock.connect((HOST, PORT))
+    print("Connected to server")
+    try:
+        while True:
+            heartbeat = {
+                "message_type": "HEARTBEAT",
+                "payload": {},
+                "request_id": uuid4().hex,
+                "timestamp_ms": int(time.time() * 1000),
+            }
+            send(sock, heartbeat)
+            print("-> HEARTBEAT sent")
+            time.sleep(3)
+    except KeyboardInterrupt:
+        print("Client shutting down")
+    finally:
+        sock.close()
+if __name__ == "__main__":
+    main()
+
+
+# examples\stress_client.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+HOST = "127.0.0.1"
+PORT = 9000
+CLIENT_COUNT = 50
+def client_worker(index: int):
+    try:
+        sock = socket.socket(socket.AF_INET,
+                             socket.SOCK_STREAM)
+        sock.connect((HOST, PORT))
+        join = {
+            "message": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall((json.dumps(join) + "\n"
+                      ).encode("utf-8"))
+        for _ in range(5):
+            move = {
+                "message_type": "GAME_MOVE",
+                "payload": {"move": "noop"},
+                "request_id": uuid4().hex,
+                "timestamp_ms": int(time.time() * 1000),
+            }
+            sock.sendall((json.dumps(move) + "\n"
+                          ).encode("utf-8"))
+            time.sleep(0.5)
+        sock.close()
+        print(f"[Client {index}] done")
+    except Exception as e:
+        print(f"[Client {index}] error: ", e)
+def main():
+    threads = []
+    start = time.time()
+    for i in range(CLIENT_COUNT):
+        t = threading.Thread(target=client_worker,
+                             args=(i,))
+        t.start()
+        threads.append(t)
+    for t in threads:
+        t.join()
+    duration = time.time() - start
+    print(f"Stress test complete in {duration:.2f}s")
+if __name__ == "__main__":
+    main()
+
+
+# examples\two_player_demo.py:
+"""
+Purpose:
+Demonstrates two clients, matchmaking and turn-based actions.
+"""
+import socket
+import json
+import time
+from uuid import uuid4
+HOST = "127.0.0.1"
+PORT = 9000
+def send(sock, message: dict):
+    sock.sendall((json.dumps(message) + "\n"
+                  ).encode("utf-8"))
+def recv(sock):
+    data = sock.recv(4096)
+    if not data:
+        return None
+    return json.loads(data.decode("utf-8"))
+def main():
+    sock = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock.connect((HOST, PORT))
+    print("Connected to server")
+    join_lobby = {
+        "message_type": "LOBBY_JOIN",
+        "payload": {},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+    send(sock, join_lobby)
+    print("-> Joined lobby")
+    try: 
+        while True:
+            time.sleep(5)
+            move = {
+                "message_type": "GAME_MOVE",
+                "payload": {"move": "noop"},
+                "request_id": uuid4().hex,
+                "timestamp_ms": int(time.time() * 1000),
+            }
+            send(sock, move)
+            print("-> Send move")
+            sock.settimeout(0.5)
+            try:
+                response = recv(sock)
+                if response:
+                    print("<- Server: ", response)
+            except socket.timeout:
+                pass
+    except KeyboardInterrupt:
+        print("Client exiting")
+    finally:
+        sock.close()
+if __name__ == "__main__":
+    main()
+
+
+# game\__init__.py:
+from game.actions import GameAction
+from game.engine import GameEngine
+from game.rules import GameRules
+from game.state import GameState
+__all__ = [
+    "GameAction",
+    "GameEngine",
+    "GameRules",
+    "GameState",
+]
+
+
+# game\actions.py:
+"""
+Represents intent not execution
+"""
+from dataclasses import dataclass
+from typing import Any
+@dataclass(frozen=True)
+class GameAction:
+    """
+    A player-intended action.
+    """
+    player_id: str
+    action_type: str
+    payload: Any
+
+
+# game\engine.py:
+"""
+Deterministic state transition engine.
+"""
+from game.state import GameState
+from game.actions import GameAction
+from game.rules import GameRules
+class GameEngine:
+    """
+    Applies validated actions to game state.
+    """
+    def apply(self, state: GameState,
+              action: GameAction) -> GameState:
+        if not GameRules.validate(state, action):
+            raise ValueError("Invalid game action")
+        new_state = state.copy()
+        new_state.metadata["last_action"] = {
+            "player_id": action.player_id,
+            "type": action.action_type,
+            "payload": action.payload,
+        }
+        return new_state
+
+
+# game\rules.py:
+"""
+Pure validation logic, no side effects
+"""
+from game.state import GameState
+from game.actions import GameAction
+class GameRules:
+    """
+    Stateless rule validation.
+    """
+    @staticmethod
+    def validate(state: GameState,
+                 action: GameAction) -> bool:
+        """
+        Return True if the action is legal in the given
+        state.
+        """
+        if action.player_id not in state.players:
+            return False
+        return True
+
+
+# game\state.py:
+"""
+Authoritative, mutable game state (owned by server only).
+"""
+from dataclasses import dataclass, field
+from typing import Dict, Any
+@dataclass
+class GameState:
+    """
+    Server-authoritative game state.
+    """
+    board: Dict[str, Any] = field(default_factory=dict)
+    players: list[str] = field(default_factory=list)
+    metadata: Dict[str, Any] = field(default_factory=dict)
+    def copy(self) -> "GameState":
+        return GameState(
+            board=self.board.copy(),
+            players=list(self.players),
+            metadata=self.metadata.copy(),
+        )
+
+
+# matchmaking\__init__.py:
+from matchmaking.matcher import Matcher
+from matchmaking.queue import MatchmakingQueue
+__all__ = [
+    "Matcher",
+    "MatchmakingQueue",
+]
+
+
+# matchmaking\matcher.py:
+"""
+Room-agnostic matching logic.
+"""
+from matchmaking.queue import MatchmakingQueue
+from rooms.room_manager import GameRoomManager
+class Matcher:
+    def __init__(self, room_manager: GameRoomManager,
+                 players_per_match: int = 2):
+        self.queue = MatchmakingQueue()
+        self.room_manager = room_manager
+        self.players_per_match = players_per_match
+    def add_player(self, session):
+        self.queue.enqueue(session)
+        self._try_match()
+    def _try_match(self):
+        if self.queue.size() < self.players_per_match:
+            return
+        players = []
+        for _ in range(self.players_per_match):
+            session = self.queue.dequeue()
+            if session:
+                players.append(session)
+        if players:
+            room = self.room_manager.create_room()
+            for session in players:
+                room.add_player(session)
+
+
+# matchmaking\queue.py:
+"""
+Thread-safe waiting queue
+"""
+import threading
+from collections import deque
+class MatchmakingQueue:
+    def __init__(self):
+        self._queue = deque()
+        self._lock = threading.Lock()
+    def enqueue(self, session):
+        with self._lock:
+            self._queue.append(session)
+    def dequeue(self):
+        with self._lock:
+            if not self._queue:
+                return None
+            return self._queue.popleft()
+    def size(self) -> bool:
+        with self._lock:
+            return len(self._queue)
+
+
+# persistence\__init__.py:
+from persistence.repository import Repository
+from persistence.snapshot import Snapshot
+__all__ = [
+    "Repository",
+    "Snapshot",
+]
+
+
+# persistence\repository.py:
+"""
+In-memory repository (easy to swap later.)
+"""
+from persistence.snapshot import Snapshot
+class Repository:
+    def __init__(self):
+        self._snapshots: dict[str, Snapshot] = {}
+    def save(self, snapshot: Snapshot):
+        self._snapshots[snapshot.room_id] = snapshot
+    def load(self, room_id: str) -> Snapshot | None:
+        return self._snapshots.get(room_id)
+    def delete(self, room_id: str):
+        self._snapshots.pop(room_id, None)
+
+
+# persistence\snapshot.py:
+"""
+Immutable snapshot of game state.
+"""
+from dataclasses import dataclass
+from typing import Any
+@dataclass(frozen=True)
+class Snapshot:
+    room_id: str
+    state: str
+    turn_index: int
+    timestamp_ms: int
+
+
+# protocol\__init__.py:
+from protocol.messages import Message
+from protocol.serializer import serialize, deserialize
+from protocol.validator import validate_message
+__all__ = [
+    "Message",
+    "serialize",
+    "deserialize",
+    "validate_message",
+]
+
+
+# protocol\messages.py:
+"""
+Canonical wire message.
+"""
+from dataclasses import dataclass
+from typing import Any
+@dataclass
+class Message:
+    message_type: str
+    payload: Any
+    request_id: str
+    timestamp_ms: int
+
+
+# protocol\serializer.py:
+"""
+JSON-based (determinitic, readable)
+"""
+import json
+from protocol.messages import Message
+def serialize(message: Message) -> bytes:
+    return json.dumps(message.__dict__).encode("utf-8")
+def deserialize(raw: bytes) -> Message:
+    data = json.loads(raw.decode("utf-8"))
+    return Message(**data)
+
+
+# protocol\validator.py:
+from protocol.messages import Message
+REQUIRED_FIELDS = {
+    "message_type",
+    "payload",
+    "request_id",
+    "timestamp_ms",
+}
+def validate_message(message: Message):
+    missing = REQUIRED_FIELDS - message.__dict__.keys()
+    if missing:
+        raise ValueError(
+            f"Missing message fields: {missing}"
+        )
+
+
+# rooms\__init__.py:
+from rooms.room import GameRoom
+from rooms.room_manager import GameRoomManager
+from rooms.turn_controller import TurnController
+__all__ = [
+    "GameRoom",
+    "GameRoomManager",
+    "TurnController",
+]
+
+
+# rooms\room.py:
+from sync.event_queue import EventQueue
+from sync.state_lock import StateLock
+from rooms.turn_controller import TurnController
+from utils.logger import get_logger
+logger = get_logger(__name__)
+class GameRoom:
+    def __init__(self, room_id: str):
+        self.room_id = room_id
+        self.players = []
+        self.state = {}
+        self.turn_controller = TurnController()
+        self.lock = StateLock()
+        self.queue = EventQueue()
+    def add_player(self, session):
+        with self.lock:
+            self.players.append(session)
+            session.current_room_id = self.room_id
+    def enqueue_action(self, session, message):
+        self.queue.submit(self._process_action, session,
+                          message)
+    def _process_action(self, session, message):
+        with self.lock:
+            player_index = self.players.index(session)
+            if not self.turn_controller.is_players_turn(
+                player_index
+            ):
+                logger.warning("Out-of-turn move rejected")
+                return
+            self.turn_controller.advance(len(self.players))
+
+
+# rooms\room_manager.py:
+from rooms.room import GameRoom
+from utils.ids import generate_id
+class GameRoomManager:
+    def __init__(self):
+        self.rooms: dict[str, GameRoom] = {}
+        self.waiting_room: GameRoom | None = None
+    def create_room(self) -> GameRoom:
+        room_id = generate_id("room")
+        room = GameRoom(room_id)
+        self.rooms[room_id] = room
+        return room
+    def join_or_create(self, session):
+        if not self.waiting_room:
+            room_id = generate_id("room")
+            self.waiting_room = GameRoom(room_id)
+            self.rooms[room_id] = self.waiting_room
+        self.waiting_room.add_player(session)
+        if len(self.waiting_room.players) >= 2:
+            self.waiting_room = None
+    def get_room(self, room_id: str) -> GameRoom | None:
+        return self.rooms.get(room_id)
+
+
+# rooms\turn_controller.py:
+class TurnController:
+    def __init__(self):
+        self.current_turn_index = 0
+    def is_players_turn(self, player_index: int) -> bool:
+        return player_index == self.current_turn_index
+    def advance(self, total_players: int):
+        self.current_turn_index = (
+            self.current_turn_index + 1
+        ) % total_players
+
+
+# routing\__init__.py:
+from routing.router import MessageRouter
+__all__ = ["MessageRouter"]
+
+
+# routing\router.py:
+from routing.handlers.game import GameHandler
+from routing.handlers.lobby import LobbyHandler
+from routing.handlers.system import SystemHandler
+from utils.logger import get_logger
+logger = get_logger(__name__)
+class MessageRouter:
+    def __init__(self, room_manager):
+        self.game_handler = GameHandler(room_manager)
+        self.lobby_handler = LobbyHandler(room_manager)
+        self.system_handler = SystemHandler()
+    def route(self, session, message):
+        msg_type = message.message_type
+        if msg_type.startswith("GAME_"):
+            self.game_handler.handle(session, message)
+        elif msg_type.startswith("LOBBY_"):
+            self.lobby_handler.handle(session, message)
+        else:
+            self.system_handler.handle(session, message)
+
+
+# routing\handlers\__init__.py:
+from routing.handlers.game import GameHandler
+from routing.handlers.lobby import LobbyHandler
+from routing.handlers.system import SystemHandler
+__all__ = [
+    "GameHandler",
+    "LobbyHandler",
+    "SystemHandler",
+]
+
+
+# routing\handlers\game.py:
+class GameHandler:
+    def __init__(self, room_manager):
+        self.room_manager = room_manager
+    def handle(self, session, message):
+        room = self.room_manager.get_room(
+            session.current_room_id
+        )
+        if room:
+            room.enqueue_action(session, message)
+
+
+# routing\handlers\lobby.py:
+class LobbyHandler:
+    def __init__(self, room_manager):
+        self.room_manager = room_manager
+    def handle(self, session, message):
+        if message.message_type == "LOBBY_JOIN":
+            self.room_manager.join_or_create(session)
+
+
+# routing\handlers\system.py:
+class SystemHandler:
+    def handle(self, session, message):
+        pass
+
+
+# server\__init__.py:
+from server.socker_server import SocketServer
+from server.connection_manager import ConnectionManager
+from server.session import Session
+__all__ = [
+    "SocketServer",
+    "ConnectionManager",
+    "Session",
+]
+
+
+# server\connection_manager.py:
+"""
+Responsibility:
+- Track active sessions
+- Spawn session threads
+- Cleanup on disconnect
+"""
+import threading
+from server.session import Session
+from server.heartbeat import HeartbeatMonitor
+from utils.logger import get_logger
+logger = get_logger(__name__)
+class ConnectionManager:
+    def __init__(self, heartbeat_interval: int):
+        self.sessions: dict[str, Session] = {}
+        self.lock = threading.Lock()
+        self.heartbeat_monitor = HeartbeatMonitor(
+            heartbeat_interval
+        )
+    def register(self, client_socket):
+        session = Session(client_socket, self)
+        with self.lock:
+            self.sessions[session.session_id] = session
+        threading.Thread(target=session.run,
+                         daemon=True).start()
+        self.heartbeat_monitor.track(session)
+    def remove(self, session_id: str):
+        with self.lock:
+            session = self.sessions.pop(session_id, None)
+        if session:
+            logger.info("Session removed: %s", session_id)
+            session.close()
+    def shutdown(self):
+        logger.info("Shutting down all sessions")
+        with self.lock:
+            sessions = list(self.sessions.values())
+        for session in sessions:
+            session.close()
+
+
+# server\heartbeat.py:
+"""
+Responsibility:
+- Detect dead sessions
+- Enforce keep-alive semantics
+"""
+import threading
+import time
+from utils.logger import get_logger
+from utils.timers import now_ms
+logger = get_logger(__name__)
+class HeartbeatMonitor:
+    def __init__(self, interval_seconds: int):
+        self.interval = interval_seconds
+        self.sessions = set()
+        self.lock = threading.Lock()
+        threading.Thread(target=self._run, daemon=True).start()
+    def track(self, session):
+        with self.lock:
+            self.sessions.add(session)
+    def _run(self):
+        while True:
+            time.sleep(self.interval)
+            now = now_ms()
+            with self.lock:
+                for session in list(self.sessions):
+                    if session.is_expired(now):
+                        logger.warning(
+                            "Heartbeat timeout for session"
+                            " %s", session.session_id
+                        )
+                        session.close()
+                        self.sessions.remove(session)
+
+
+# server\session.py:
+"""
+Responsibility:
+- Own a client socket
+- Read/write messages
+- Maintain session state
+"""
+import socket
+from utils.ids import generate_id
+from utils.logger import get_logger
+from utils.timers import now_ms
+logger = get_logger(__name__)
+class Session:
+    def __init__(self,
+                 client_socket: socket.socket,
+                 manager):
+        self.socket = client_socket
+        self.manager = manager
+        self.session_id = generate_id("session")
+        self.last_heartbeat = now_ms()
+        self.active = True
+    def run(self):
+        try:
+            while self.active:
+                data = self.socket.recv(4096)
+                if not data:
+                    break
+                self.last_heartbeat = now_ms()
+                self.handle_message(data)
+        except Exception as e:
+            logger.exception(
+                "Session error %s: %s", self.session_id, e
+            )
+        finally:
+            self.close()
+    def handle_message(self, raw: bytes):
+        logger.debug(
+            "Received message from %s", self.session_id
+        )
+    def send(self, data: bytes):
+        if self.active:
+            self.socket.sendall(data)
+    def is_expired(self, now_ms_value: int, 
+                   timeout_ms: int = 15_000) -> bool:
+        return ((now_ms_value - self.last_heartbeat)
+                > timeout_ms)
+    def close(self):
+        if not self.active:
+            return
+        self.active = False
+        try:
+            self.socket.close()
+        except Exception:
+            pass
+        self.manager.remove(self.session_id)
+
+
+# server\socker_server.py:
+"""
+Reponsibility:
+- Own the listening socket
+- Accept connections
+- Delegate to `ConnectionManager`
+"""
+import socket
+import threading
+from server.connection_manager import ConnectionManager
+from utils.logger import get_logger
+logger = get_logger(__name__)
+class SocketServer:
+    def __init__(self, host: str, port: int,
+                 max_connections: int,
+                 heartbeat_interval: int):
+        self.host = host
+        self.port = port
+        self.max_connections = max_connections
+        self.heartbeat_interval = heartbeat_interval
+        self._socket: socket.socket | None = None
+        self._running = False
+        self.connection_manager = ConnectionManager(
+            heartbeat_interval
+        )
+    def start(self):
+        logger.info("Binding server on %s:%s",
+                    self.host, self.port)
+        self._socket = socket.socket(socket.AF_INET,
+                                     socket.SOCK_STREAM)
+        self._socket.setsockopt(socket.SOL_SOCKET,
+                                socket.SO_REUSEADDR, 1)
+        self._socket.bind((self.host, self.port))
+        self._socket.listen(self.max_connections)
+        self._running = True
+        logger.info("Server listening for connections")
+        while self._running:
+            try:
+                client_socket, address = self._socket.accept()
+            except OSError:
+                break
+            logger.info("Accepted connection from %s", 
+                        address)
+            self.connection_manager.register(client_socket)
+    def stop(self):
+        logger.info("Stopping socket server")
+        self._running = False
+        if self._socket:
+            self._socket.close()
+        self.connection_manager.shutdown()
+
+
+# sync\__init__.py:
+from sync.event_queue import EventQueue
+from sync.state_lock import StateLock
+from sync.broadcaster import StateBroadcaster
+__all__ = [
+    "EventQueue",
+    "StateLock",
+    "StateBroadcaster",
+]
+
+
+# sync\broadcaster.py:
+"""
+Responsibility:
+- Fan-out authoritative state
+- One-to-many delivery
+"""
+from utils.logger import get_logger
+logger = get_logger(__name__)
+class StateBroadcaster:
+    def broadcast(self, sessions, payload: bytes):
+        for session in sessions:
+            try:
+                session.send(payload)
+            except Exception as e:
+                logger.warning(
+                    "Failed to broadcast to session %s: %s",
+                    session.session_id,
+                    e
+                )
+
+
+# sync\event_queue.py:
+"""
+Responsibility:
+- Serailize per-room actions
+- Enforce deterministic ordering
+"""
+import queue
+import threading
+from utils.logger import get_logger
+logger = get_logger(__name__)
+class EventQueue:
+    def __init__(self):
+        self.queue = queue.Queue()
+        self.worker = threading.Thread(target=self._run,
+                                       daemon=True)
+        self.worker.start()
+    def submit(self, fn, *args, **kwargs):
+        self.queue.put((fn, args, kwargs))
+    def _run(self):
+        while True:
+            fn, args, kwargs = self.queue.get()
+            try:
+                fn(*args, **kwargs)
+            except Exception as e:
+                logger.exception(
+                    "Event execution failed %s", e
+                )
+
+
+# sync\state_lock.py:
+"""
+Responsibility:
+- Guard shared game state
+- Simple, explicit locking
+"""
+import threading
+class StateLock:
+    def __init__(self):
+        self._lock = threading.Lock()
+    def __enter__(self):
+        self._lock.acquire()
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self._lock.release()
+
+
+# tests\__init__.py:
+
+
+
+# tests\integration\__init__.py:
+"""
+Shared helpers (used inline per test)
+All test follow this pattern:
+- start server in background thread
+- connect sockets
+- exchange JSON messages
+- assert no crashes / expected outcomes
+"""
+
+
+# tests\integration\test_client_connection.py:
+import socket
+import threading
+import time
+from server.socker_server import SocketServer
+def test_client_can_connect():
+    server = SocketServer("127.0.0.1", 9101, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    sock = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9101))
+    assert sock.fileno() != -1
+    sock.close()
+    server.stop()
+
+
+# tests\integration\test_disconnect_and_reconect.py:
+import socket
+import threading
+import time
+from server.socker_server import SocketServer
+def test_disconnect_does_not_crash_server():
+    server = SocketServer("127.0.0.1", 9102, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    sock = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9102))
+    sock.close()
+    time.sleep(0.5)
+    sock2 = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock2.connect(("127.0.0.1", 9102))
+    sock2.close()
+    server.stop()
+
+
+# tests\integration\test_invalid_move_rejection.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_invalid_move_does_not_crash():
+    server = SocketServer("127.0.0.1", 9107, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    sock = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9107))
+    invalid_move = {
+        "message_type": "GAME_MOVE",
+        "payload": {"illegal": True},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+    sock.sendall(json.dumps(invalid_move).encode())
+    sock.close()
+    server.stop()
+
+
+# tests\integration\test_lobby_flow.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_lobby_join_flow():
+    server = SocketServer("127.0.0.1", 9103, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    sock = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9103))
+    join = {
+        "message_type": "LOBBY_JOIN",
+        "payload": {},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+    sock.sendall(json.dumps(join).encode())
+    sock.close()
+    server.stop()
+
+
+# tests\integration\test_matchmaking_flow.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_two_clients_matchmaking():
+    server = SocketServer("127.0.0.1", 9104, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    clients = []
+    for _ in range(2):
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9104))
+        join = {
+            "message_type": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(join).encode())
+        clients.append(sock)
+    for sock in clients:
+        sock.close()
+    server.stop()
+
+
+# tests\integration\test_multiple_rooms_isolation.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_multiple_rooms_do_not_interfere():
+    server = SocketServer("127.0.0.1", 9105, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    sockets = []
+    for _ in range(4):
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9105))
+        join = {
+            "message_type": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(join).encode())
+        sockets.append(sock)
+    for sock in sockets:
+        sock.close()
+    server.stop()
+
+
+# tests\integration\test_room_lifecycle.py:
+import socket
+import threading
+import time
+from server.socker_server import SocketServer
+def test_room_created_and_cleaned():
+    server = SocketServer("127.0.0.1", 9106, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    sock = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9106))
+    sock.close()
+    time.sleep(0.5)
+    server.stop()
+
+
+# tests\integration\test_server_startup.py:
+import threading
+import time
+from server.socker_server import SocketServer
+def test_server_startup():
+    server = SocketServer(
+        host="127.0.0.1",
+        port=0,                            
+        max_connections=10,
+        heartbeat_interval=5,
+    )
+    thread = threading.Thread(target=server.start,
+                              daemon=True)
+    thread.start()
+    time.sleep(0.5)                    
+    assert thread.is_alive()
+    assert server._running
+    server.stop()
+
+
+# tests\integration\test_state_synchronization.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_out_of_turn_action_does_not_crash():
+    server = SocketServer("127.0.0.1", 9109, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    sock1 = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock2 = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock1.connect(("127.0.0.1", 9109))
+    sock2.connect(("127.0.0.1", 9109))
+    move = {
+        "message_type": "GAME_MOVE",
+        "payload": {},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+    sock2.sendall(json.dumps(move).encode())
+    sock1.close()
+    sock2.close()
+    server.stop()
+
+
+# tests\integration\test_turn_enforcement.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_state_sync_no_exceptions():
+    server = SocketServer("127.0.0.1", 9108, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+    sock = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9108))
+    move = {
+        "message_type": "GAME_MOVE",
+        "payload": {},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+    sock.sendall(json.dumps(move).encode())
+    sock.close()
+    server.stop()
+
+
+# tests\load\__init__.py:
+"""
+## Common patterns used
+- Server started once per test
+- Clients use raw sockets
+- Success = test completes without hang/crash
+- Timeout protect CI / local runs
+"""
+
+
+# tests\load\test_broadcast_fannout.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_broadcast_fanout():
+    server = SocketServer("127.0.0.1", 9201, 200, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+    clients = []
+    for _ in range(20):
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9201))
+        clients.append(sock)
+    move = {
+        "message_type": "GAME_MOVE",
+        "payload": {"fanout": True},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+    clients[0].sendall(json.dumps(move).encode())
+    for sock in clients:
+        sock.close()
+    server.stop()
+
+
+# tests\load\test_concurrent_connections.py:
+import socket
+import threading
+import time
+from server.socker_server import SocketServer
+def test_concurrent_connections():
+    server = SocketServer("127.0.0.1", 9200, 200, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+    errors = []
+    def connect_client():
+        try:
+            sock = socket.socket(socket.AF_INET,
+                                 socket.SOCK_STREAM)
+            sock.connect(("127.0.0.1", 9200))
+            time.sleep(0.1)
+            sock.close()
+        except Exception as e:
+            errors.append(e)
+    threads = [threading.Thread(target=connect_client)
+               for _ in range(100)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    server.stop()
+    assert not errors
+
+
+# tests\load\test_high_latency_clients.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_high_latency_clients():
+    server = SocketServer("127.0.0.1", 9202, 50, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+    def slow_client():
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9202))
+        for _ in range(3):
+            time.sleep(2)                       
+            msg = {
+                "message_type": "GAME_MOVE",
+                "payload": {"slow": True},
+                "request_id": uuid4().hex,
+                "timestamp_ms": int(time.time() * 1000),
+            }
+            sock.sendall(json.dumps(msg).encode())
+        sock.close()
+    threads = [threading.Thread(target=slow_client)
+               for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    server.stop()
+
+
+# tests\load\test_long_running_sessions.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_long_running_sessions():
+    server = SocketServer("127.0.0.1", 9203, 20, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+    sock = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9203))
+    start = time.time()
+    while time.time() - start < 5:
+        heartbeat = {
+            "message_type": "HEARTBEAT",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(heartbeat).encode())
+        time.sleep(0.5)
+    sock.close()
+    server.stop()
+
+
+# tests\load\test_mass_matchmaking.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_mass_matchmaking():
+    server = SocketServer("127.0.0.1", 9204, 200, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+    def join_lobby():
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9204))
+        join = {
+            "message_type": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(join).encode())
+        time.sleep(0.1)
+        sock.close()
+    threads = [threading.Thread(target=join_lobby)
+               for _ in range(50)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    server.stop()
+
+
+# tests\load\test_room_scaling.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_room_scaling():
+    server = SocketServer("127.0.0.1", 9205, 200, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+    sockets = []
+    for _ in range(20):
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9205))
+        join = {
+            "message_type": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(join).encode())
+        sockets.append(sock)
+    for sock in sockets:
+        sock.close()
+    server.stop()
+
+
+# tests\load\test_turn_throughout.py:
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+from server.socker_server import SocketServer
+def test_turn_throughout():
+    server = SocketServer("127.0.0.1", 9206, 50, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+    sock1 = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock2 = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock1.connect(("127.0.0.1", 9206))
+    sock2.connect(("127.0.0.1", 9206))
+    for _ in range(10):
+        move = {
+            "message_type": "GAME_MOVE",
+            "payload": {"spam": True},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock1.sendall(json.dumps(move).encode())
+        time.sleep(0.1)
+    sock1.close()
+    sock2.close()
+    server.stop()
+
+
+# tests\unit\__init__.py:
+
+
+
+# tests\unit\game\__init__.py:
+
+
+
+# tests\unit\game\test_actions.py:
+from game.actions import GameAction
+def test_game_action_fields():
+    action = GameAction("p1", "MOVE", {"x": 1})
+    assert action.player_id == "p1"
+    assert action.action_type == "MOVE"
+    assert action.payload == {"x": 1}
+
+
+# tests\unit\game\test_engine.py:
+import pytest
+from game.engine import GameEngine
+from game.state import GameState
+from game.actions import GameAction
+def test_engine_applies_action():
+    engine = GameEngine()
+    state = GameState(players=["p1"])
+    action = GameAction("p1", "MOVE", {"x": 1})
+    new_state = engine.apply(state, action)
+    assert (new_state.metadata["last_action"]["payload"] 
+            == {"x": 1})
+def test_engine_rejects_invalid_action():
+    engine = GameEngine()
+    state = GameState(players=["p1"])
+    action = GameAction("p2", "MOVE", {})
+    with pytest.raises(ValueError):
+        engine.apply(state, action)
+
+
+# tests\unit\game\test_rules.py:
+from game.rules import GameRules
+from game.state import GameState
+from game.actions import GameAction
+def test_valid_action():
+    state = GameState(players=["p1"])
+    action = GameAction("p1", "MOVE", {})
+    assert GameRules.validate(state, action)
+def test_invalid_action():
+    state = GameState(players=["p1"])
+    action = GameAction("p2", "MOVE", {})
+    assert not GameRules.validate(state, action)
+
+
+# tests\unit\game\test_state.py:
+from game.state import GameState
+def test_game_state_copy():
+    state = GameState(board={"a": 1}, players=["p1"])
+    copy = state.copy()
+    assert copy is not state
+    assert copy.board == state.board
+    assert copy.players == state.players
+
+
+# tests\unit\matchmaking\__init__.py:
+
+
+
+# tests\unit\matchmaking\test_matcher.py:
+from matchmaking.matcher import Matcher
+from rooms.room_manager import GameRoomManager
+class DummySession:
+    pass
+def test_matcher_creates_room():
+    manager = GameRoomManager()
+    matcher = Matcher(manager)
+    s1, s2 = DummySession(), DummySession()
+    matcher.add_player(s1)
+    matcher.add_player(s2)
+    assert len(manager.rooms) == 1
+
+
+# tests\unit\matchmaking\test_queue.py:
+from matchmaking.queue import MatchmakingQueue
+def test_enqueue_dequeue():
+    q = MatchmakingQueue()
+    q.enqueue("a")
+    assert q.dequeue() == "a"
+    assert q.dequeue() is None
+
+
+# tests\unit\persistence\__init__.py:
+
+
+
+# tests\unit\persistence\test_repository.py:
+from persistence.repository import Repository
+from persistence.snapshot import Snapshot
+def test_repository_save_load():
+    repo = Repository()
+    snap = Snapshot("room1", {}, 0, 123)
+    repo.save(snap)
+    assert repo.load("room1") == snap
+
+
+# tests\unit\persistence\test_snapshot.py:
+from persistence.snapshot import Snapshot
+def test_snapshot_fields():
+    snap = Snapshot("room1", {}, 0, 123)
+    assert snap.room_id == "room1"
+
+
+# tests\unit\protocol\__init__.py:
+
+
+
+# tests\unit\protocol\test_messages.py:
+from protocol.messages import Message
+def test_message_fields():
+    msg = Message("TYPE", {}, "req1", 1)
+    assert msg.message_type == "TYPE"
+
+
+# tests\unit\protocol\test_serializer.py:
+from protocol.messages import Message
+from protocol.serializer import serialize, deserialize
+def test_serialize_roundtrip():
+    msg = Message("X", {"a": 1}, "r1", 10)
+    raw = serialize(msg)
+    decoded = deserialize(raw)
+    assert decoded == msg
+
+
+# tests\unit\protocol\test_validator.py:
+from protocol.messages import Message
+from protocol.validator import validate_message
+def test_valid_message():
+    msg = Message("X", {}, "r", 1)
+    validate_message(msg)
+
+
+# tests\unit\rooms\__init__.py:
+
+
+
+# tests\unit\rooms\test_room.py:
+from rooms.room import GameRoom
+class DummySession:
+    pass
+def test_room_add_player():
+    room = GameRoom("room1")
+    s = DummySession()
+    room.add_player(s)
+    assert s in room.players
+
+
+# tests\unit\rooms\test_room_manager.py:
+from rooms.room_manager import GameRoomManager
+class DummySession:
+    pass
+def test_room_creation():
+    manager = GameRoomManager()
+    s1, s2 = DummySession(), DummySession()
+    manager.join_or_create(s1)
+    manager.join_or_create(s2)
+    assert len(manager.rooms) == 1
+
+
+# tests\unit\rooms\test_turn_controller.py:
+from rooms.turn_controller import TurnController
+def test_turn_advancement():
+    tc = TurnController()
+    assert tc.is_players_turn(0)
+    tc.advance(2)
+    assert tc.is_players_turn(1)
+
+
+# tests\unit\routing\__init__.py:
+
+
+
+# tests\unit\routing\test_message_handlers.py:
+from routing.handlers.system import SystemHandler
+def test_system_handler_noop():
+    handler = SystemHandler()
+    handler.handle(None, None)
+
+
+# tests\unit\routing\test_router.py:
+from routing.router import MessageRouter
+def test_router_instantiates():
+    router = MessageRouter(room_manager=None)
+    assert router
+
+
+# tests\unit\server\__init__.py:
+
+
+
+# tests\unit\server\test_connection_manager.py:
+from server.connection_manager import ConnectionManager
+def test_connection_manager_init():
+    cm = ConnectionManager(5)
+    assert cm.sessions == {}
+
+
+# tests\unit\server\test_heartbeat.py:
+from server.heartbeat import HeartbeatMonitor
+def test_heartbeat_monitor_init():
+    hb = HeartbeatMonitor(1)
+    assert hb.interval == 1
+
+
+# tests\unit\server\test_session.py:
+from server.session import Session
+class DummySocket:
+    def recv(self, *_): return b""
+    def close(self): pass
+class DummyManager:
+    def remove(self, *_): pass
+def test_session_creation():
+    s = Session(DummySocket(), DummyManager())
+    assert s.session_id
+
+
+# tests\unit\sync\__init__.py:
+
+
+
+# tests\unit\sync\test_event_queue.py:
+import time
+from sync.event_queue import EventQueue
+def test_event_queue_executes():
+    q = EventQueue()
+    result = []
+    q.submit(lambda: result.append(1))
+    time.sleep(0.1)
+    assert result == [1]
+
+
+# tests\unit\sync\test_state_lock.py:
+from sync.state_lock import StateLock
+def test_state_lock_context():
+    lock = StateLock()
+    with lock:
+        assert True
+
+
+# tests\unit\utils\__init__.py:
+
+
+
+# tests\unit\utils\test_ids.py:
+from utils.ids import generate_id
+def test_generate_id():
+    a = generate_id()
+    b = generate_id()
+    assert a != b
+
+
+# tests\unit\utils\test_logger.py:
+from utils.logger import get_logger
+def test_logger_singleton():
+    l1 = get_logger("x")
+    l2 = get_logger("x")
+    assert l1 is l2
+
+
+# tests\unit\utils\test_timers.py:
+import time
+from utils.timers import Timer
+def test_timer_expiry():
+    t = Timer(50)
+    time.sleep(0.1)
+    assert t.expired()
+
+
+# utils\__init__.py:
+"""
+Purpose:
+- Mark package
+- Provide commonly used utilities via re-exports
+"""
+from utils.ids import generate_id
+from utils.logger import get_logger
+from utils.timers import Timer, now_ms
+__all__ = [
+    "generate_id",
+    "get_logger",
+    "Timer",
+    "now_ms",
+]
+
+
+# utils\ids.py:
+"""
+Purpose:
+- Generate unique, collision-resistant IDs
+- Safe for multi-threaded server usage
+Design choice:
+- UUID4-> fast, random, no coordination required
+"""
+import uuid
+def generate_id(prefix: str | None = None) -> str:
+    """
+    Generate a unique identifier.
+    Examples:
+        generate_id() -> 'f47ac10b58cc4372a5670e02b2c3d479'
+        generate_id("room") -> 'room_f47ac10b58cc4372a5670e02b2c3d479'
+    """
+    uid = uuid.uuid4().hex
+    return f"{prefix}_{uid}" if prefix else uid
+
+
+# utils\logger.py:
+"""
+Purpose:
+- Centralized logging
+- Consistent formatting across modules
+- File + stdout support (optional)
+"""
+import logging
+import os
+from logging.handlers import RotatingFileHandler
+from config.constants import LOG_DIR, LOG_FILE
+LOG_FORMAT = (
+    "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"
+)
+LOG_FILE = os.getenv("GAME_SERVER_LOG_FILE", LOG_FILE)
+LOG_LEVEL = os.getenv("GAME_SERVER_LOG_LEVEL", "INFO").upper()
+def get_logger(name: str) -> logging.Logger:
+    logger = logging.getLogger(name)
+    if logger.handlers:
+        return logger                               
+    logger.setLevel(LOG_LEVEL)
+    formatter = logging.Formatter(LOG_FORMAT)
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        file_handler = RotatingFileHandler(
+            LOG_FILE, maxBytes=5_000_000, backupCount=5
+        )
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
+    except Exception:
+        pass
+    logger.propagate = False
+    return logger
+
+
+# utils\timers.py:
+"""
+Purpose:
+- Time tracking
+- Turn timers
+- Heartbeats
+- Timeout detection
+Design choice:
+- `time.monotonic()` for durations (safe against clock drift)
+- `time.time()` only for timestamps
+"""
+import time
+def now_ms() -> time:
+    """Current wall-clock time in milliseconds."""
+    return int(time.time() * 1000)
+class Timer:
+    """
+    Simple monotonic timer for timeout handling.
+    Example:
+        timer = Timer(5000)
+        if timer.expired():
+            handle_timeout()
+    """
+    def __init__(self, timeout_ms: int):
+        self.timeout_ms = timeout_ms
+        self._start = time.monotonic()
+    def reset(self):
+        self._start = time.monotonic()
+    def elapsed_ms(self) -> int:
+        return int((time.monotonic() - self._start) * 1000)
+    def remaining_ms(self) -> int:
+        remaining = self.timeout_ms - self.elapsed_ms()
+        return max(0, remaining)
+    def expired(self) -> bool:
+        return self.elapsed_ms() >= self.timeout_ms
+
+

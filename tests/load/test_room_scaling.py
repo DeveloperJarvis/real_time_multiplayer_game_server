@@ -34,4 +34,38 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
+
+from server.socker_server import SocketServer
+
+
+def test_room_scaling():
+    server = SocketServer("127.0.0.1", 9205, 200, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.5)
+
+    sockets = []
+    for _ in range(20):
+        sock = socket.socket(socket.AF_INET,
+                            socket.SOCK_STREAM)
+        sock.connect(("127.0.0.1", 9205))
+
+        join = {
+            "message_type": "LOBBY_JOIN",
+            "payload": {},
+            "request_id": uuid4().hex,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        sock.sendall(json.dumps(join).encode())
+        sockets.append(sock)
+    
+    for sock in sockets:
+        sock.close()
+    
+    server.stop()
 

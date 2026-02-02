@@ -30,8 +30,42 @@
 # --------------------------------------------------
 # event_queue MODULE
 # --------------------------------------------------
-
+"""
+Responsibility:
+- Serailize per-room actions
+- Enforce deterministic ordering
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import queue
+import threading
 
+from utils.logger import get_logger
+
+
+logger = get_logger(__name__)
+
+
+# --------------------------------------------------
+# event queue
+# --------------------------------------------------
+class EventQueue:
+    def __init__(self):
+        self.queue = queue.Queue()
+        self.worker = threading.Thread(target=self._run,
+                                       daemon=True)
+        self.worker.start()
+    
+    def submit(self, fn, *args, **kwargs):
+        self.queue.put((fn, args, kwargs))
+
+    def _run(self):
+        while True:
+            fn, args, kwargs = self.queue.get()
+            try:
+                fn(*args, **kwargs)
+            except Exception as e:
+                logger.exception(
+                    "Event execution failed %s", e
+                )

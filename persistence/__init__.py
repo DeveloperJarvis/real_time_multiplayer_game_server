@@ -34,4 +34,11 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from persistence.repository import Repository
+from persistence.snapshot import Snapshot
 
+
+__all__ = [
+    "Repository",
+    "Snapshot",
+]

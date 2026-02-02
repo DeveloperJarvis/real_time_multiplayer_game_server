@@ -34,4 +34,36 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from setuptools import setup, find_packages
 
+
+setup(
+    name="realtime-multiplayer-game-server",
+    version="0.1.0",
+    description="Socket-based server-authoritative turn-based multiplayer game server",
+    author="Developer Jarvis",
+    author_email="developerjarvis@github.com",
+    packages=find_packages(
+        exclude=("tests*", "logs*", "examples*")
+    ),
+    python_requires=">=3.9",
+    install_requires=[],
+    extras_require={
+        "dev": [
+            "pytest",
+            "black",
+            "flake8",
+            "mypy",
+        ]
+    },
+    entry_points={
+        "console_scripts": [
+            "game-sever=main:main",
+        ]
+    },
+    classifiers=[
+        "Programming Language :: Python :: 3",
+        "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+        "Operating System :: OS Independent",
+    ],
+)

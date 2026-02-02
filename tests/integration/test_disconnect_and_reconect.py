@@ -34,4 +34,30 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import threading
+import time
 
+from server.socker_server import SocketServer
+
+
+def test_disconnect_does_not_crash_server():
+    server = SocketServer("127.0.0.1", 9102, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    sock = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock.connect(("127.0.0.1", 9102))
+    sock.close()
+
+    time.sleep(0.5)
+
+    # Server should still accept new connections
+    sock2 = socket.socket(socket.AF_INET,
+                         socket.SOCK_STREAM)
+    sock2.connect(("127.0.0.1", 9102))
+    sock2.close()
+
+    server.stop()

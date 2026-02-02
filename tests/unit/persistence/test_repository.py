@@ -34,4 +34,13 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from persistence.repository import Repository
+from persistence.snapshot import Snapshot
 
+
+def test_repository_save_load():
+    repo = Repository()
+    snap = Snapshot("room1", {}, 0, 123)
+
+    repo.save(snap)
+    assert repo.load("room1") == snap

@@ -19,6 +19,33 @@ The project is intended for **learning, interviews, and system design demonstrat
 
 ---
 
+## 🏃🏻‍♂️ How to run
+
+```bash
+# setup env
+# enable env
+# run setup
+pip install -e .
+
+python main.py
+# in seperate terminals
+python examples\simple_client.py
+python examples\stress_client.py
+python examples\two_player_demo.py
+```
+
+---
+
+```bash
+# run dev setup
+pip install -e .[dev]
+
+# run tests
+pytest -v
+```
+
+---
+
 ## 🧠 Key Concepts Demonstrated
 
 - Socket-based client/server communication

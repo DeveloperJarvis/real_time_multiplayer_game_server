@@ -34,4 +34,27 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import pytest
+from game.engine import GameEngine
+from game.state import GameState
+from game.actions import GameAction
 
+
+def test_engine_applies_action():
+    engine = GameEngine()
+    state = GameState(players=["p1"])
+    action = GameAction("p1", "MOVE", {"x": 1})
+
+    new_state = engine.apply(state, action)
+    assert (new_state.metadata["last_action"]["payload"] 
+            == {"x": 1})
+    
+
+def test_engine_rejects_invalid_action():
+    engine = GameEngine()
+    state = GameState(players=["p1"])
+    action = GameAction("p2", "MOVE", {})
+
+    with pytest.raises(ValueError):
+        engine.apply(state, action)
+    

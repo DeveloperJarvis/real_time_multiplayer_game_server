@@ -34,4 +34,11 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from matchmaking.matcher import Matcher
+from matchmaking.queue import MatchmakingQueue
 
+
+__all__ = [
+    "Matcher",
+    "MatchmakingQueue",
+]

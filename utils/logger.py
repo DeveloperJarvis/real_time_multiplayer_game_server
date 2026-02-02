@@ -30,8 +30,57 @@
 # --------------------------------------------------
 # logger MODULE
 # --------------------------------------------------
+"""
+Purpose:
 
+- Centralized logging
+- Consistent formatting across modules
+- File + stdout support (optional)
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import logging
+import os
+from logging.handlers import RotatingFileHandler
 
+from config.constants import LOG_DIR, LOG_FILE
+
+
+LOG_FORMAT = (
+    "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"
+)
+
+LOG_FILE = os.getenv("GAME_SERVER_LOG_FILE", LOG_FILE)
+LOG_LEVEL = os.getenv("GAME_SERVER_LOG_LEVEL", "INFO").upper()
+
+
+def get_logger(name: str) -> logging.Logger:
+    logger = logging.getLogger(name)
+
+    if logger.handlers:
+        return logger   # Prevent duplicate handlers
+    
+    logger.setLevel(LOG_LEVEL)
+
+    formatter = logging.Formatter(LOG_FORMAT)
+
+    # Console handler
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    # File handler (optional)
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        file_handler = RotatingFileHandler(
+            LOG_FILE, maxBytes=5_000_000, backupCount=5
+        )
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
+    except Exception:
+        # Logging must never crash the server
+        pass
+
+    logger.propagate = False
+    return logger

@@ -34,4 +34,9 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from routing.router import MessageRouter
 
+
+def test_router_instantiates():
+    router = MessageRouter(room_manager=None)
+    assert router

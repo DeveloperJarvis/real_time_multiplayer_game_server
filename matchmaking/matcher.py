@@ -30,8 +30,41 @@
 # --------------------------------------------------
 # matcher MODULE
 # --------------------------------------------------
-
+"""
+Room-agnostic matching logic.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from matchmaking.queue import MatchmakingQueue
+from rooms.room_manager import GameRoomManager
 
+
+# --------------------------------------------------
+# matcher
+# --------------------------------------------------
+class Matcher:
+    def __init__(self, room_manager: GameRoomManager,
+                 players_per_match: int = 2):
+        self.queue = MatchmakingQueue()
+        self.room_manager = room_manager
+        self.players_per_match = players_per_match
+    
+    def add_player(self, session):
+        self.queue.enqueue(session)
+        self._try_match()
+    
+    def _try_match(self):
+        if self.queue.size() < self.players_per_match:
+            return
+        
+        players = []
+        for _ in range(self.players_per_match):
+            session = self.queue.dequeue()
+            if session:
+                players.append(session)
+        
+        if players:
+            room = self.room_manager.create_room()
+            for session in players:
+                room.add_player(session)

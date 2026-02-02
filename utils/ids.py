@@ -30,8 +30,26 @@
 # --------------------------------------------------
 # ids MODULE
 # --------------------------------------------------
-
+"""
+Purpose:
+- Generate unique, collision-resistant IDs
+- Safe for multi-threaded server usage
+Design choice:
+- UUID4-> fast, random, no coordination required
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import uuid
 
+
+def generate_id(prefix: str | None = None) -> str:
+    """
+    Generate a unique identifier.
+
+    Examples:
+        generate_id() -> 'f47ac10b58cc4372a5670e02b2c3d479'
+        generate_id("room") -> 'room_f47ac10b58cc4372a5670e02b2c3d479'
+    """
+    uid = uuid.uuid4().hex
+    return f"{prefix}_{uid}" if prefix else uid

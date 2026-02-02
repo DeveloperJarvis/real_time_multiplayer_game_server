@@ -34,4 +34,10 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from utils.ids import generate_id
 
+
+def test_generate_id():
+    a = generate_id()
+    b = generate_id()
+    assert a != b

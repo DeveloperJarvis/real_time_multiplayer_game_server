@@ -35,3 +35,17 @@
 # imports
 # --------------------------------------------------
 
+
+# --------------------------------------------------
+# game handler
+# --------------------------------------------------
+class GameHandler:
+    def __init__(self, room_manager):
+        self.room_manager = room_manager
+    
+    def handle(self, session, message):
+        room = self.room_manager.get_room(
+            session.current_room_id
+        )
+        if room:
+            room.enqueue_action(session, message)

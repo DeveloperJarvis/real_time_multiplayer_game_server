@@ -35,3 +35,11 @@
 # imports
 # --------------------------------------------------
 
+
+# --------------------------------------------------
+# system handler
+# --------------------------------------------------
+class SystemHandler:
+    def handle(self, session, message):
+        # Heartbeat, ping, auth, etc.
+        pass

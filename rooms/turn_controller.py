@@ -35,3 +35,18 @@
 # imports
 # --------------------------------------------------
 
+
+# --------------------------------------------------
+# turn controller
+# --------------------------------------------------
+class TurnController:
+    def __init__(self):
+        self.current_turn_index = 0
+    
+    def is_players_turn(self, player_index: int) -> bool:
+        return player_index == self.current_turn_index
+    
+    def advance(self, total_players: int):
+        self.current_turn_index = (
+            self.current_turn_index + 1
+        ) % total_players

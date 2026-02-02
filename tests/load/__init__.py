@@ -30,7 +30,13 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
-
+"""
+## Common patterns used
+- Server started once per test
+- Clients use raw sockets
+- Success = test completes without hang/crash
+- Timeout protect CI / local runs
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------

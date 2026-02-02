@@ -34,4 +34,9 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from protocol.messages import Message
 
+
+def test_message_fields():
+    msg = Message("TYPE", {}, "req1", 1)
+    assert msg.message_type == "TYPE"

@@ -34,4 +34,11 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from rooms.turn_controller import TurnController
 
+
+def test_turn_advancement():
+    tc = TurnController()
+    assert tc.is_players_turn(0)
+    tc.advance(2)
+    assert tc.is_players_turn(1)

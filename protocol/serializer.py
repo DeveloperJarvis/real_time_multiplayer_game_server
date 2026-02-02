@@ -30,8 +30,20 @@
 # --------------------------------------------------
 # serializer MODULE
 # --------------------------------------------------
-
+"""
+JSON-based (determinitic, readable)
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import json
+from protocol.messages import Message
 
+
+def serialize(message: Message) -> bytes:
+    return json.dumps(message.__dict__).encode("utf-8")
+
+
+def deserialize(raw: bytes) -> Message:
+    data = json.loads(raw.decode("utf-8"))
+    return Message(**data)

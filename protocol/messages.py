@@ -30,8 +30,22 @@
 # --------------------------------------------------
 # messages MODULE
 # --------------------------------------------------
-
+"""
+Canonical wire message.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from dataclasses import dataclass
+from typing import Any
 
+
+# --------------------------------------------------
+# message
+# --------------------------------------------------
+@dataclass
+class Message:
+    message_type: str
+    payload: Any
+    request_id: str
+    timestamp_ms: int

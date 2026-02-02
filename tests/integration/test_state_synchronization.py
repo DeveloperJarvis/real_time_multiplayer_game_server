@@ -34,4 +34,38 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import socket
+import json
+import threading
+import time
+from uuid import uuid4
 
+from server.socker_server import SocketServer
+
+
+def test_out_of_turn_action_does_not_crash():
+    server = SocketServer("127.0.0.1", 9109, 10, 5)
+    threading.Thread(target=server.start,
+                     daemon=True).start()
+    time.sleep(0.3)
+
+    sock1 = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock2 = socket.socket(socket.AF_INET,
+                        socket.SOCK_STREAM)
+    sock1.connect(("127.0.0.1", 9109))
+    sock2.connect(("127.0.0.1", 9109))
+
+    move = {
+        "message_type": "GAME_MOVE",
+        "payload": {},
+        "request_id": uuid4().hex,
+        "timestamp_ms": int(time.time() * 1000),
+    }
+
+    # likely out-of-turn
+    sock2.sendall(json.dumps(move).encode())
+    
+    sock1.close()
+    sock2.close()
+    server.stop()

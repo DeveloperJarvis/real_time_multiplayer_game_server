@@ -34,4 +34,27 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import threading
+import time
 
+from server.socker_server import SocketServer
+
+
+def test_server_startup():
+    server = SocketServer(
+        host="127.0.0.1",
+        port=0, # OS will chose a free port
+        max_connections=10,
+        heartbeat_interval=5,
+    )
+    
+    thread = threading.Thread(target=server.start,
+                              daemon=True)
+    thread.start()
+
+    time.sleep(0.5) # allow bind/listen
+
+    assert thread.is_alive()
+    assert server._running
+
+    server.stop()

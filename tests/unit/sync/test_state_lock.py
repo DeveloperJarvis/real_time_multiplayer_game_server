@@ -34,4 +34,10 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from sync.state_lock import StateLock
 
+
+def test_state_lock_context():
+    lock = StateLock()
+    with lock:
+        assert True

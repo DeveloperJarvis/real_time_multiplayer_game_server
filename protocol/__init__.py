@@ -34,4 +34,14 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from protocol.messages import Message
+from protocol.serializer import serialize, deserialize
+from protocol.validator import validate_message
 
+
+__all__ = [
+    "Message",
+    "serialize",
+    "deserialize",
+    "validate_message",
+]

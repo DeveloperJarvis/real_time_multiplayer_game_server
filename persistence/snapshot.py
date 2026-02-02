@@ -30,8 +30,22 @@
 # --------------------------------------------------
 # snapshot MODULE
 # --------------------------------------------------
-
+"""
+Immutable snapshot of game state.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from dataclasses import dataclass
+from typing import Any
 
+
+# --------------------------------------------------
+# snapshot
+# --------------------------------------------------
+@dataclass(frozen=True)
+class Snapshot:
+    room_id: str
+    state: str
+    turn_index: int
+    timestamp_ms: int

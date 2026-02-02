@@ -30,8 +30,52 @@
 # --------------------------------------------------
 # timers MODULE
 # --------------------------------------------------
-
+"""
+Purpose:
+- Time tracking
+- Turn timers
+- Heartbeats
+- Timeout detection
+Design choice:
+- `time.monotonic()` for durations (safe against clock drift)
+- `time.time()` only for timestamps
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import time
 
+
+def now_ms() -> time:
+    """Current wall-clock time in milliseconds."""
+    return int(time.time() * 1000)
+
+# --------------------------------------------------
+# timer
+# --------------------------------------------------
+class Timer:
+    """
+    Simple monotonic timer for timeout handling.
+
+    Example:
+        timer = Timer(5000)
+        if timer.expired():
+            handle_timeout()
+    """
+
+    def __init__(self, timeout_ms: int):
+        self.timeout_ms = timeout_ms
+        self._start = time.monotonic()
+    
+    def reset(self):
+        self._start = time.monotonic()
+    
+    def elapsed_ms(self) -> int:
+        return int((time.monotonic() - self._start) * 1000)
+    
+    def remaining_ms(self) -> int:
+        remaining = self.timeout_ms - self.elapsed_ms()
+        return max(0, remaining)
+    
+    def expired(self) -> bool:
+        return self.elapsed_ms() >= self.timeout_ms

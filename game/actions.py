@@ -30,8 +30,24 @@
 # --------------------------------------------------
 # actions MODULE
 # --------------------------------------------------
-
+"""
+Represents intent not execution
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from dataclasses import dataclass
+from typing import Any
 
+
+# --------------------------------------------------
+# game action
+# --------------------------------------------------
+@dataclass(frozen=True)
+class GameAction:
+    """
+    A player-intended action.
+    """
+    player_id: str
+    action_type: str
+    payload: Any

@@ -34,4 +34,10 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from utils.logger import get_logger
 
+
+def test_logger_singleton():
+    l1 = get_logger("x")
+    l2 = get_logger("x")
+    assert l1 is l2

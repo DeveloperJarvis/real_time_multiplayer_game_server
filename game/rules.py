@@ -30,8 +30,33 @@
 # --------------------------------------------------
 # rules MODULE
 # --------------------------------------------------
-
+"""
+Pure validation logic, no side effects
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from game.state import GameState
+from game.actions import GameAction
 
+
+# --------------------------------------------------
+# game rules
+# --------------------------------------------------
+class GameRules:
+    """
+    Stateless rule validation.
+    """
+
+    @staticmethod
+    def validate(state: GameState,
+                 action: GameAction) -> bool:
+        """
+        Return True if the action is legal in the given
+        state.
+        """
+        # Placeholder rule set - game-specific logic goes here
+        if action.player_id not in state.players:
+            return False
+        
+        return True
